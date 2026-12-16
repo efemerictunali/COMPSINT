@@ -5,12 +5,12 @@ profilleri (fotoğraf, ad, bio, **konum**) tek dosyalık interaktif bir HTML rap
 Linux terminal aracı.
 
 ```
-$ ./compsint.py "Ahmet Aytekin"
-Kullanıcı adı adayları: ahmetaytekin, ahmet.aytekin, ahmet_aytekin, aaytekin, ahmetaytkn
+$ ./compsint.py "İsim Soyisim"
+Kullanıcı adı adayları: isimsoyisim, isim.soyisim, isim_soyisim, isoyisim, isimsysm
 Siteler: 198 otomatik + 57 manuel kontrol → 990 istek
-  ✔ GitHub      @ahmetaytekin   https://github.com/ahmetaytekin  📍 İstanbul
+  ✔ GitHub      @isimsoyisim   https://github.com/isimsoyisim  📍 İstanbul
   ...
-Rapor: reports/ahmet_aytekin_20261216_143000.html
+Rapor: reports/isim_soyisim_20261216_143000.html
 ```
 
 ## Kurulum
@@ -30,15 +30,15 @@ sanal ortam gerekmez.
 ## Kullanım
 
 ```bash
-./compsint.py "Ahmet Aytekin"
-./compsint.py "Ahmet Aytekin" -u aytekin34 -u a.ayt
-./compsint.py "Ahmet Aytekin" -n 8
-./compsint.py "Ahmet Aytekin" --category social,dev
-./compsint.py "Ahmet Aytekin" --location İstanbul
-./compsint.py "Ahmet Aytekin" -l İstanbul -l Ankara
-./compsint.py "Ahmet Aytekin" --dry-run
-./compsint.py "Ahmet Aytekin" --json -o rapor.html
-./compsint.py "Ahmet Aytekin" --proxy socks5://127.0.0.1:9050
+./compsint.py "İsim Soyisim"
+./compsint.py "İsim Soyisim" -u aytekin34 -u a.ayt
+./compsint.py "İsim Soyisim" -n 8
+./compsint.py "İsim Soyisim" --category social,dev
+./compsint.py "İsim Soyisim" --location İstanbul
+./compsint.py "İsim Soyisim" -l İstanbul -l Ankara
+./compsint.py "İsim Soyisim" --dry-run
+./compsint.py "İsim Soyisim" --json -o rapor.html
+./compsint.py "İsim Soyisim" --proxy socks5://127.0.0.1:9050
 ./compsint.py --list-sites
 ./compsint.py --selftest
 ```
