@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>COMPSINT Raporu: {{ target }}</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  :root {
+    --bg: #0f1218; --panel: #171b23; --panel-2: #1e2430; --border: #2a3140;
+    --text: #e6e9ef; --muted: #8b93a7; --accent: #5b9dff; --accent-2: #3ddc97;
+    --warn: #ffb547; --loc: #ff7a7a; --radius: 12px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f4f6fa; --panel: #ffffff; --panel-2: #f0f3f8; --border: #dde2ea;
+            --text: #1b2130; --muted: #5d6679; --accent: #2f6fe0; --accent-2: #13a86b;
+            --warn: #b86e00; --loc: #d83c3c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+  header h1 { margin: 0 0 4px; font-size: 26px; }
+  header .sub { color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 20px 0; }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .stat b { display: block; font-size: 24px; }
+  .stat span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+
+  .filters { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 0;
+             border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+  .filters .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .filters .row + .row { margin-top: 10px; }
+  .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-right: 4px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+          border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer;
+          font: inherit; user-select: none; }
+  .chip .n { background: var(--panel-2); border-radius: 999px; padding: 0 8px; font-size: 12px; color: var(--muted); }
+  .chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
+  .chip.on .n { color: var(--text); }
+  .chip .src { font-size: 11px; color: var(--warn); }
+  .btn-link { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 4px 6px; }
+  input[type=search], select { background: var(--panel); color: var(--text); border: 1px solid var(--border);
+          border-radius: 8px; padding: 7px 10px; font: inherit; }
+  input[type=search] { min-width: 240px; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+  @media (max-width: 1050px) { .layout { grid-template-columns: 1fr; } .side { position: static !important; } }
+
+  .group-title { margin: 22px 0 10px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .cards { display: grid; gap: 12px; }
+  .card { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; background: var(--panel);
+          border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .card.has-loc { border-left: 3px solid var(--loc); }
+  .avatar { width: 96px; height: 96px; border-radius: 10px; object-fit: cover; background: var(--panel-2); }
+  .avatar.ph { display: flex; align-items: center; justify-content: center; font-size: 36px; font-weight: 700;
+               color: var(--muted); }
+  .card h3 { margin: 0; font-size: 17px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .badge { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: var(--panel-2);
+           color: var(--muted); border: 1px solid var(--border); }
+  .badge.user { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+  .card .url { font-size: 12px; word-break: break-all; }
+  dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 10px 0 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; word-break: break-word; }
+  dd.loc { color: var(--loc); font-weight: 600; }
+  dd.loc small { color: var(--muted); font-weight: 400; }
+  .empty { color: var(--muted); padding: 30px; text-align: center; background: var(--panel);
+           border: 1px dashed var(--border); border-radius: var(--radius); }
+
+  .side { position: sticky; top: 120px; max-height: calc(100vh - 130px); overflow-y: auto; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .panel h2 { margin: 0 0 4px; font-size: 17px; }
+  .panel .hint { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tab { flex: 1; padding: 6px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+         border-radius: 8px; cursor: pointer; font: inherit; }
+  .tab.on { color: var(--text); border-color: var(--loc); }
+  .loc-row { padding: 8px 0; border-top: 1px solid var(--border); cursor: pointer; }
+  .loc-row:first-child { border-top: 0; }
+  .loc-head { display: flex; justify-content: space-between; gap: 10px; }
+  .loc-head .pct { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; border-radius: 3px; background: var(--panel-2); margin-top: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--loc); border-radius: 3px; }
+  .loc-row .count { color: var(--muted); font-size: 12px; }
+  .loc-src { display: none; margin: 8px 0 0; padding-left: 12px; color: var(--muted); font-size: 12px; }
+  .loc-row.open .loc-src { display: block; }
+  .loc-src li { margin: 2px 0; }
+  .raw-tag { font-size: 10px; color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+
+  :root { --ok: #3ddc97; --mid: #5b9dff; --bad: #ff9f43; }
+  .panel + .panel { margin-top: 14px; }
+  .home-main { font-size: 20px; font-weight: 700; margin: 6px 0 2px; }
+  .home-sub { color: var(--muted); font-size: 12px; }
+  .known { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--panel-2); font-size: 13px; }
+  .conf { font-weight: 600; }
+  .conf.high { color: var(--ok); } .conf.medium { color: var(--warn); } .conf.low { color: var(--loc); }
+  #map { height: 260px; border-radius: 10px; margin: 12px 0; background: var(--panel-2); z-index: 0; }
+  .map-note { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--muted);
+              font-size: 12px; text-align: center; padding: 20px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .dot.city { background: var(--ok); } .dot.country { background: var(--mid); }
+  .dot.conflict { background: var(--bad); } .dot.unknown { background: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--muted); }
+  .mbadge { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; margin-left: 6px; white-space: nowrap; }
+  .mbadge.city { color: var(--ok); border: 1px solid var(--ok); }
+  .mbadge.country { color: var(--mid); border: 1px solid var(--mid); }
+  .mbadge.conflict { color: var(--bad); border: 1px solid var(--bad); }
+  .card.conflict { border-left: 3px solid var(--bad); }
+  .cons-row { display: grid; grid-template-columns: minmax(0, 1fr) 110px 44px; gap: 8px; align-items: center;
+              padding: 6px 0; border-top: 1px solid var(--border); font-size: 13px; }
+  .cons-row:first-child { border-top: 0; }
+  .cons-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cons-row .bar { margin-top: 0; }
+  .cons-row .bar i.good { background: var(--ok); } .cons-row .bar i.mid { background: var(--warn); }
+  .cons-row .bar i.bad { background: var(--bad); }
+  .cons-row .pct { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cons-row small { display: block; color: var(--muted); font-size: 11px; }
+  .leaflet-popup-content { font: 12px/1.4 system-ui, sans-serif; }
+  .leaflet-popup-content ul { margin: 4px 0 0; padding-left: 16px; }
+
+  details.unres { margin-top: 28px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  details.unres summary { cursor: pointer; font-weight: 600; }
+  details.unres .hint { color: var(--muted); font-size: 12px; margin: 8px 0; }
+  .unres-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 16px; margin-top: 10px; }
+  .unres-grid div { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .unres-grid small { color: var(--muted); }
+  footer { color: var(--muted); font-size: 12px; margin: 30px 0 10px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title"></h1>
+    <div class="sub" id="subtitle"></div>
+  </header>
+
+  <section class="stats" id="stats"></section>
+
+  <section class="filters">
+    <div class="row">
+      <span class="label">Kullanıcı adları</span>
+      <span id="user-chips"></span>
+      <button class="btn-link" id="all-users">Tümü</button>
+      <button class="btn-link" id="no-users">Hiçbiri</button>
+    </div>
+    <div class="row">
+      <input type="search" id="search" placeholder="Site, isim, bio, konum ara…">
+      <select id="category"><option value="">Tüm kategoriler</option></select>
+      <label class="chip" id="loc-only-wrap"><input type="checkbox" id="loc-only" hidden>📍 Sadece konumu olanlar</label>
+      <span class="label" id="visible-count"></span>
+    </div>
+  </section>
+
+  <div class="layout">
+    <main id="results"></main>
+    <aside class="side">
+      <div class="panel">
+        <h2>🏠 Olası Yaşam Yeri</h2>
+        <div id="home"></div>
+      </div>
+      <div class="panel">
+        <h2>📍 Konum Analizi</h2>
+        <div class="hint" id="loc-hint"></div>
+        <div id="map"></div>
+        <div class="legend" id="legend"></div>
+        <div class="tabs" style="margin-top:12px">
+          <button class="tab on" data-mode="place">Konum</button>
+          <button class="tab" data-mode="country">Ülke</button>
+        </div>
+        <div id="loc-list"></div>
+      </div>
+      <div class="panel" id="cons-panel">
+        <h2>🧭 Kullanıcı Adı Tutarlılığı</h2>
+        <div class="hint" id="cons-hint"></div>
+        <div id="cons-list"></div>
+      </div>
+    </aside>
+  </div>
+
+  <details class="unres" id="unres">
+    <summary id="unres-title"></summary>
+    <div class="hint">Bu sitelerde hesabın varlığı otomatik doğrulanamadı (bot koruması, erişim engeli, zaman aşımı
+      veya giriş zorunluluğu). Linklere tıklayıp manuel kontrol edebilirsin.</div>
+    <div id="unres-body"></div>
+  </details>
+
+  <footer id="footer"></footer>
+</div>
+
+<script id="report-data" type="application/json">{{ data|tojson }}</script>
+<script>
+(() => {
+  "use strict";
+  const D = JSON.parse(document.getElementById("report-data").textContent);
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v);
+    }
+    for (const kid of kids) if (kid != null) n.append(kid);
+    return n;
+  };
+  const safeUrl = (u) => (typeof u === "string" && /^https?:\/\//i.test(u)) ? u : null;
+  const safeImg = (u) => (typeof u === "string" && (/^data:image\//i.test(u) || /^https?:\/\//i.test(u))) ? u : null;
+
+  const state = {
+    users: new Set(D.usernames.map(u => u.name)),
+    search: "", category: "", locOnly: false, mode: "place", open: new Set(),
+  };
+
+  $("title").textContent = `COMPSINT Raporu: ${D.target}`;
+  $("subtitle").textContent = `Oluşturulma: ${D.generated_at} · ${D.usernames.length} kullanıcı adı × ` +
+    `${D.stats.sites} otomatik taranan site` + (D.stats.manual_sites ? ` (+${D.stats.manual_sites} manuel kontrol sitesi)` : "");
+  const stats = [
+    [D.stats.sites, "Otomatik taranan site"], [D.usernames.length, "Kullanıcı adı"], [D.found.length, "Bulunan profil"],
+    [D.found.filter(f => f.loc).length, "Konumlu profil"], [D.stats.unresolved_sites ?? 0, "Doğrulanamayan site"],
+  ];
+  for (const [n, l] of stats) $("stats").append(el("div", { class: "stat" }, el("b", { text: n }), el("span", { text: l })));
+  $("footer").textContent = `COMPSINT ${D.version} · Sonuçlar herkese açık kaynaklardan otomatik toplanmıştır; ` +
+    `aynı kullanıcı adının farklı kişilere ait olabileceğini unutmayın.`;
+
+  const countByUser = {};
+  for (const f of D.found) countByUser[f.username] = (countByUser[f.username] || 0) + 1;
+  const chips = {};
+  for (const u of D.usernames) {
+    const c = el("button", { class: "chip on", title: u.source === "manual" ? "Manuel eklendi" : "Otomatik tahmin" },
+      el("span", { text: u.name }), u.source === "manual" ? el("span", { class: "src", text: "manuel" }) : null,
+      el("span", { class: "n", text: countByUser[u.name] || 0 }));
+    c.addEventListener("click", () => {
+      state.users.has(u.name) ? state.users.delete(u.name) : state.users.add(u.name);
+      render();
+    });
+    chips[u.name] = c;
+    $("user-chips").append(c, " ");
+  }
+  $("all-users").onclick = () => { D.usernames.forEach(u => state.users.add(u.name)); render(); };
+  $("no-users").onclick = () => { state.users.clear(); render(); };
+
+  const usedCats = [...new Set(D.found.map(f => f.category))].sort((a, b) =>
+    (D.categories[a] || a).localeCompare(D.categories[b] || b, "tr"));
+  for (const c of usedCats) $("category").append(el("option", { value: c, text: D.categories[c] || c }));
+  $("category").onchange = (e) => { state.category = e.target.value; render(); };
+  $("search").oninput = (e) => { state.search = e.target.value.trim().toLocaleLowerCase("tr"); render(); };
+  $("loc-only-wrap").onclick = (e) => {
+    e.preventDefault(); state.locOnly = !state.locOnly; $("loc-only-wrap").classList.toggle("on", state.locOnly); render();
+  };
+  document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+    state.mode = t.dataset.mode; state.open.clear();
+    document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === t));
+    renderLocations();
+  });
+
+  const haystack = (f) => [f.site, f.username, f.name, f.bio, f.location, f.loc && f.loc.label,
+    ...(f.fields || []).flat()].join(" ").toLocaleLowerCase("tr");
+  for (const f of D.found) f._hay = haystack(f);
+
+  const byUser = () => D.found.filter(f => state.users.has(f.username));
+  const visible = () => byUser().filter(f =>
+    (!state.category || f.category === state.category) &&
+    (!state.search || f._hay.includes(state.search)) &&
+    (!state.locOnly || f.loc));
+
+  const KNOWN = D.known_locations || [];
+  const SAME_CITY_KM = 50;
+  const fmtPct = (x) => "%" + (x * 100).toFixed(1).replace(".", ",");
+  const fmtKm = (km) => km.toLocaleString("tr-TR") + " km";
+  function haversine(lat1, lon1, lat2, lon2) {
+    const r = 6371, rad = Math.PI / 180;
+    const dp = (lat2 - lat1) * rad, dl = (lon2 - lon1) * rad;
+    const a = Math.sin(dp / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dl / 2) ** 2;
+    return 2 * r * Math.asin(Math.sqrt(a));
+  }
+  const hasXY = (l) => l && l.lat != null && l.lon != null;
+  const isCity = (l) => l.key.startsWith("city:") || (l.key.startsWith("raw:") && l.geo_source === "nominatim");
+
+  function inferHome(locs) {
+    const wc = locs.filter(l => l.country_code);
+    if (!wc.length) return null;
+    const cnt = new Map();
+    for (const l of wc) cnt.set(l.country_code, (cnt.get(l.country_code) || 0) + 1);
+    const [cc, n] = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0];
+    const share = n / wc.length;
+    const cities = wc.filter(l => l.country_code === cc && l.key.startsWith("city:"));
+    let city = null;
+    if (cities.length) {
+      const ck = new Map();
+      for (const l of cities) ck.set(l.key, (ck.get(l.key) || 0) + 1);
+      const [key, cn] = [...ck.entries()].sort((a, b) => b[1] - a[1])[0];
+      const s = cities.find(l => l.key === key);
+      city = { key, label: s.label, count: cn, share: cn / wc.length, lat: s.lat, lon: s.lon };
+    }
+    const confidence = (n >= 3 && share >= 0.6) ? "high" : (n >= 2 && share >= 0.4) ? "medium" : "low";
+    const sc = wc.find(l => l.country_code === cc);
+    return { country_code: cc, country: sc.country || cc, count: n, share, total: wc.length, city, confidence };
+  }
+  function refsFromHome(home) {
+    if (!home || home.confidence === "low") return [];
+    const ref = { country_code: home.country_code, key: null, lat: null, lon: null };
+    if (home.city && home.city.count >= 2) Object.assign(ref, { key: home.city.key, lat: home.city.lat, lon: home.city.lon });
+    return [ref];
+  }
+  const RANK = { city: 0, country: 1, unknown: 2, conflict: 3 };
+  function matchLoc(loc, refs) {
+    if (!loc || !refs.length) return { status: "unknown", km: null };
+    let best = null;
+    for (const ref of refs) {
+      const km = (hasXY(loc) && hasXY(ref)) ? haversine(loc.lat, loc.lon, ref.lat, ref.lon) : null;
+      const refPrecise = ref.key != null && (ref.key.startsWith("city:") || ref.key.startsWith("raw:"));
+      let status;
+      if ((ref.key && loc.key === ref.key) || (km != null && isCity(loc) && refPrecise && km <= SAME_CITY_KM)) status = "city";
+      else if (loc.country_code && ref.country_code) status = loc.country_code === ref.country_code ? "country" : "conflict";
+      else status = "unknown";
+      const cand = { status, km: km != null ? Math.round(km) : null };
+      if (!best || RANK[status] < RANK[best.status]) best = cand;
+    }
+    return best;
+  }
+  function analyze(items) {
+    const home = inferHome(items.filter(f => f.loc).map(f => f.loc));
+    const refs = KNOWN.length ? KNOWN : refsFromHome(home);
+    const matches = new Map();
+    for (const f of items) if (f.loc) matches.set(f, matchLoc(f.loc, refs));
+    const cons = new Map();
+    for (const [f, m] of matches) {
+      if (!cons.has(f.username)) cons.set(f.username, { located: 0, match: 0, conflict: 0 });
+      const c = cons.get(f.username);
+      c.located++;
+      if (m.status === "city" || m.status === "country") c.match++;
+      if (m.status === "conflict") c.conflict++;
+    }
+    for (const c of cons.values()) c.score = (c.match + c.conflict) ? c.match / (c.match + c.conflict) : null;
+    return { home, refs, refSource: KNOWN.length ? "known" : (refs.length ? "inferred" : null), matches, cons };
+  }
+  const STATUS_TXT = { city: "✓ aynı şehir", country: "~ aynı ülke", conflict: "⚠ farklı ülke" };
+  let A = analyze(D.found);
+
+  function card(f) {
+    const img = safeImg(f.avatar);
+    const initial = (f.name || f.username || "?").trim().charAt(0).toLocaleUpperCase("tr");
+    const ph = el("div", { class: "avatar ph", text: initial });
+    let av = ph;
+    if (img) {
+      av = el("img", { class: "avatar", src: img, alt: "", loading: "lazy", referrerpolicy: "no-referrer" });
+      av.addEventListener("error", () => av.replaceWith(ph), { once: true });
+    }
+    const dl = el("dl");
+    const row = (k, v, cls) => { if (v) dl.append(el("dt", { text: k }), el("dd", cls ? { class: cls } : {}, v)); };
+    row("Ad", f.name);
+    const m = A.matches.get(f);
+    if (f.location) {
+      const dd = el("span", { text: f.location });
+      if (f.loc && f.loc.label && f.loc.label !== f.location) dd.append(" ", el("small", { text: `→ ${f.loc.label}` }));
+      if (m && STATUS_TXT[m.status]) {
+        const refName = A.refSource === "known" ? "bilinen konum" : "olası yaşam yeri";
+        let txt = STATUS_TXT[m.status];
+        if (m.status === "conflict" && m.km != null) txt += ` · ${fmtKm(m.km)}`;
+        dd.append(el("span", {
+          class: "mbadge " + m.status, text: txt,
+          title: m.status === "conflict"
+            ? `Bu profilin konumu ${refName} ile çelişiyor: aynı ada sahip başka birine ait olabilir.`
+            : `${refName} ile uyumlu`,
+        }));
+      }
+      row("📍 Konum", dd, "loc");
+    }
+    row("Bio", f.bio);
+    for (const [k, v] of f.fields || []) {
+      const u = safeUrl(v);
+      row(k, u ? el("a", { href: u, target: "_blank", rel: "noopener noreferrer", text: v }) : v);
+    }
+    const url = safeUrl(f.url);
+    const cls = "card" + (f.loc ? " has-loc" : "") + (m && m.status === "conflict" ? " conflict" : "");
+    return el("article", { class: cls }, av,
+      el("div", {},
+        el("h3", {}, el("span", { text: f.site }),
+          el("span", { class: "badge", text: D.categories[f.category] || f.category }),
+          el("span", { class: "badge user", text: "@" + f.username })),
+        url ? el("a", { class: "url", href: url, target: "_blank", rel: "noopener noreferrer", text: url }) : null,
+        dl.children.length ? dl : null));
+  }
+
+  function renderResults() {
+    const list = visible();
+    $("visible-count").textContent = `${list.length} profil gösteriliyor`;
+    const root = $("results");
+    root.replaceChildren();
+    if (!list.length) {
+      root.append(el("div", { class: "empty", text: state.users.size ? "Filtreye uyan profil yok." : "Hiç kullanıcı adı seçili değil." }));
+      return;
+    }
+    const groups = new Map();
+    for (const f of list) {
+      if (!groups.has(f.site)) groups.set(f.site, []);
+      groups.get(f.site).push(f);
+    }
+    const sorted = [...groups.entries()].sort((a, b) => {
+      const score = (g) => g.filter(f => f.loc).length * 10 + g.filter(f => f.avatar).length * 3 + g.length;
+      return score(b[1]) - score(a[1]) || a[0].localeCompare(b[0], "tr");
+    });
+    const cards = el("div", { class: "cards" });
+    for (const [, items] of sorted) for (const f of items) cards.append(card(f));
+    root.append(cards);
+  }
+
+  function renderLocations() {
+    const items = byUser().filter(f => f.loc);
+    const total = items.length;
+    const box = $("loc-list");
+    box.replaceChildren();
+    renderMap(items);
+    $("loc-hint").textContent = total
+      ? `Seçili ${state.users.size} kullanıcı adına ait ${total} profilde konum bulundu. Yüzde, konumun bu profiller içindeki payıdır.`
+      : "Seçili kullanıcı adlarında konum bilgisi bulunamadı.";
+    if (!total) return;
+
+    const agg = new Map();
+    for (const f of items) {
+      let key, label, raw = false;
+      if (state.mode === "country") {
+        key = f.loc.country_code || ("?" + f.loc.key);
+        label = f.loc.country || f.loc.label;
+        raw = !f.loc.country_code;
+      } else {
+        key = f.loc.key; label = f.loc.label; raw = f.loc.key.startsWith("raw:");
+      }
+      if (!agg.has(key)) agg.set(key, { label, raw, items: [], rep: f.loc });
+      agg.get(key).items.push(f);
+    }
+    const rowStatus = (g) => {
+      if (!A.refs.length) return null;
+      if (state.mode === "country") {
+        if (!g.rep.country_code) return "unknown";
+        return A.refs.some(r => r.country_code === g.rep.country_code) ? "country" : "conflict";
+      }
+      return matchLoc(g.rep, A.refs).status;
+    };
+    const rows = [...agg.entries()].sort((a, b) => b[1].items.length - a[1].items.length || a[1].label.localeCompare(b[1].label, "tr"));
+    for (const [key, g] of rows) {
+      const pct = g.items.length / total * 100;
+      const src = el("ul", { class: "loc-src" });
+      for (const f of g.items) src.append(el("li", { text: `${f.site} · @${f.username} — "${f.location}"` }));
+      const r = el("div", { class: "loc-row" + (state.open.has(key) ? " open" : "") },
+        el("div", { class: "loc-head" },
+          el("span", {}, (() => { const st = rowStatus(g); return st ? el("span", { class: "dot " + st }) : null; })(),
+            el("span", { text: g.label }), g.raw ? el("span", { class: "raw-tag", title: "Bilinen bir şehir/ülkeye eşlenemedi", text: "ham" }) : null),
+          el("span", { class: "pct", text: `%${pct.toFixed(1).replace(".", ",")}` })),
+        el("div", { class: "bar" }, el("i", { style: `width:${pct.toFixed(2)}%` })),
+        el("div", { class: "count", text: `${g.items.length} profil` }), src);
+      r.addEventListener("click", () => { state.open.has(key) ? state.open.delete(key) : state.open.add(key); r.classList.toggle("open"); });
+      box.append(r);
+    }
+  }
+
+  const CONF_TXT = { high: "yüksek", medium: "orta", low: "düşük" };
+  function renderHome() {
+    const box = $("home");
+    box.replaceChildren();
+    const h = A.home;
+    if (!h) {
+      box.append(el("div", { class: "home-sub", text: "Seçili kullanıcı adlarında ülkeye bağlanabilen konum yok." }));
+    } else {
+      const main = h.city && h.city.count >= 2 ? h.city.label : h.country;
+      box.append(el("div", { class: "home-main", text: main }));
+      const parts = [`Ülke: ${h.country} ${fmtPct(h.share)} (${h.count}/${h.total} profil)`];
+      if (h.city) parts.push(`Şehir: ${h.city.label} (${h.city.count} profil)`);
+      box.append(el("div", { class: "home-sub", text: parts.join(" · ") }));
+      box.append(el("div", { class: "home-sub" }, "Güven: ",
+        el("span", { class: "conf " + h.confidence, text: CONF_TXT[h.confidence] }),
+        h.confidence === "low" && !KNOWN.length ? " (çelişki tespiti için yeterli veri yok)" : ""));
+    }
+    if (KNOWN.length) {
+      box.append(el("div", { class: "known" }, "🎯 Bilinen konum: ", el("b", { text: KNOWN.map(k => k.label).join(", ") }),
+        el("div", { class: "home-sub", text: "Profiller bu konuma göre işaretlendi." })));
+    }
+  }
+
+  let map = null, layer = null;
+  const STATUS_COLOR = { city: "#3ddc97", country: "#5b9dff", conflict: "#ff9f43", unknown: "#8b93a7" };
+  function initMap() {
+    const box = $("map");
+    if (typeof L === "undefined") {
+      box.append(el("div", { class: "map-note", text: "Harita için internet bağlantısı gerekli. Metinsel analiz aşağıda." }));
+      return;
+    }
+    map = L.map(box, { worldCopyJump: true, scrollWheelZoom: false, attributionControl: true }).setView([30, 10], 1);
+    const dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+    L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? "dark_all" : "light_all"}/{z}/{x}/{y}{r}.png`, {
+      maxZoom: 18, subdomains: "abcd",
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+    }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+  }
+  function renderMap(items) {
+    $("legend").replaceChildren(...(A.refs.length ? [
+      ["city", "aynı şehir"], ["country", "aynı ülke"], ["conflict", "çelişen"], ["unknown", "belirsiz"]
+    ] : [["unknown", "konum"]]).map(([k, t]) => el("span", {}, el("span", { class: "dot " + k }), t)),
+      ...(KNOWN.length ? [el("span", { text: "🎯 bilinen konum" })] : []));
+    if (!map) return;
+    layer.clearLayers();
+    const groups = new Map();
+    for (const f of items) {
+      if (!hasXY(f.loc)) continue;
+      const k = f.loc.key + "|" + f.loc.lat.toFixed(3) + "," + f.loc.lon.toFixed(3);
+      if (!groups.has(k)) groups.set(k, { loc: f.loc, items: [] });
+      groups.get(k).items.push(f);
+    }
+    const total = items.length;
+    const pts = [];
+    for (const g of groups.values()) {
+      const st = A.refs.length ? matchLoc(g.loc, A.refs).status : "unknown";
+      const n = g.items.length;
+      const approx = g.loc.geo_source === "country";
+      const popup = el("div", {}, el("b", { text: g.loc.label }),
+        el("div", { text: `${n} profil · ${fmtPct(n / total)}` + (approx ? " · (ülke merkezi, yaklaşık)" : "") }),
+        el("ul", {}, ...g.items.map(f => el("li", { text: `${f.site} · @${f.username}` }))));
+      L.circleMarker([g.loc.lat, g.loc.lon], {
+        radius: 6 + Math.sqrt(n) * 5, color: STATUS_COLOR[st], fillColor: STATUS_COLOR[st],
+        fillOpacity: approx ? 0.25 : 0.55, weight: approx ? 1 : 2, dashArray: approx ? "3 3" : null,
+      }).bindPopup(popup).bindTooltip(`${g.loc.label} · ${fmtPct(n / total)}`).addTo(layer);
+      pts.push([g.loc.lat, g.loc.lon]);
+    }
+    for (const k of KNOWN) {
+      if (!hasXY(k)) continue;
+      L.marker([k.lat, k.lon], { icon: L.divIcon({ className: "", html: '<div style="font-size:22px;line-height:22px">🎯</div>', iconSize: [22, 22], iconAnchor: [11, 11] }) })
+        .bindTooltip("Bilinen konum: " + k.label).addTo(layer);
+      pts.push([k.lat, k.lon]);
+    }
+    if (pts.length === 1) map.setView(pts[0], 5);
+    else if (pts.length) map.fitBounds(pts, { padding: [25, 25], maxZoom: 6 });
+    setTimeout(() => map.invalidateSize(), 0);
+  }
+
+  function renderConsistency() {
+    const box = $("cons-list");
+    box.replaceChildren();
+    if (!A.refSource) {
+      $("cons-hint").textContent = "Karşılaştırma için referans yok: --location ile bilinen konum ver veya daha fazla konum verisi gerekli.";
+      return;
+    }
+    $("cons-hint").textContent = `Konumlu profillerin ${A.refSource === "known" ? "bilinen konuma" : "olası yaşam yerine"} uyum oranı. ` +
+      "Düşük oran, o kullanıcı adının aynı ada sahip başka kişilere ait olabileceğini gösterir.";
+    const rows = [...A.cons.entries()].filter(([, c]) => c.score != null).sort((a, b) => b[1].score - a[1].score);
+    if (!rows.length) { box.append(el("div", { class: "home-sub", text: "Karşılaştırılabilir konum yok." })); return; }
+    for (const [user, c] of rows) {
+      const cls = c.score >= 0.7 ? "good" : c.score >= 0.4 ? "mid" : "bad";
+      box.append(el("div", { class: "cons-row" },
+        el("div", { class: "name" }, el("span", { text: "@" + user }), el("small", { text: `${c.match} uyumlu · ${c.conflict} çelişen` })),
+        el("div", { class: "bar" }, el("i", { class: cls, style: `width:${(c.score * 100).toFixed(0)}%` })),
+        el("div", { class: "pct", text: "%" + Math.round(c.score * 100) })));
+    }
+  }
+
+  function renderUnresolved() {
+    const list = D.unresolved.filter(u => state.users.has(u.username));
+    $("unres-title").textContent = `Doğrulanamayan siteler: ${list.length} kontrol linki`;
+    const body = $("unres-body");
+    body.replaceChildren();
+    for (const user of D.usernames.filter(u => state.users.has(u.name))) {
+      const mine = list.filter(u => u.username === user.name);
+      if (!mine.length) continue;
+      body.append(el("div", { class: "group-title", text: `@${user.name} (${mine.length})` }));
+      const grid = el("div", { class: "unres-grid" });
+      for (const u of mine) {
+        const url = safeUrl(u.url);
+        grid.append(el("div", { title: u.reason },
+          url ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: u.site }) : el("span", { text: u.site }),
+          " ", el("small", { text: `— ${u.reason}` })));
+      }
+      body.append(grid);
+    }
+  }
+
+  function render() {
+    for (const [name, c] of Object.entries(chips)) c.classList.toggle("on", state.users.has(name));
+    A = analyze(byUser());
+    renderHome();
+    renderResults();
+    renderLocations();
+    renderConsistency();
+    renderUnresolved();
+  }
+  initMap();
+  render();
+})();
+</script>
+</body>
+</html>
