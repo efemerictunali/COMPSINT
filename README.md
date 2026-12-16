@@ -31,7 +31,7 @@ sanal ortam gerekmez.
 
 ```bash
 ./compsint.py "İsim Soyisim"
-./compsint.py "İsim Soyisim" -u aytekin34 -u a.ayt
+./compsint.py "İsim Soyisim" -u isimsoyisim -u isim_soyisim
 ./compsint.py "İsim Soyisim" -n 8
 ./compsint.py "İsim Soyisim" --category social,dev
 ./compsint.py "İsim Soyisim" --location İstanbul
